@@ -5,7 +5,24 @@
 - name: Omada Installer
   hosts: all
   become: true
+  vars:
+    # Supported Ubuntu releases. To add a new LTS, add one line to this map.
+    # Ubuntu version => MongoDB apt repo codename. MongoDB 8.0 has no "resolute"
+    # (26.04) repo, so 26.04 uses the noble (24.04) one.
+    mongodb_repo:
+      "20.04": focal
+      "22.04": jammy
+      "24.04": noble
+      "26.04": noble
   tasks:
+
+  - name: Verify supported OS
+    assert:
+      that:
+        - ansible_distribution == "Ubuntu"
+        - ansible_distribution_version in mongodb_repo
+      fail_msg: "Unsupported OS. Supported Ubuntu releases: {{ mongodb_repo.keys() | sort | join(', ') }}"
+    tags: always
 
   - name: Install and update dependencies
     apt:
@@ -19,24 +36,20 @@
       state: latest
       update_cache: true
     tags: always
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Add MongoDB 8.0 APT key
     apt_key:
       url: https://www.mongodb.org/static/pgp/server-8.0.asc
       keyring: /usr/share/keyrings/mongodb-server-8.0.gpg
     tags: mongodb
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Add MongoDB 8.0 APT repository
     apt_repository:
-      # MongoDB 8.0 has no "resolute" apt repo yet; use the noble (24.04) repo on Ubuntu 26.04.
-      repo: "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ 'noble' if ansible_distribution_release == 'resolute' else ansible_distribution_release }}/mongodb-org/8.0 multiverse"
+      repo: "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ mongodb_repo[ansible_distribution_version] }}/mongodb-org/8.0 multiverse"
       filename: mongodb-org-8.0
       state: present
       update_cache: true
     tags: mongodb
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Install MongoDB 8.0
     apt:
@@ -44,7 +57,6 @@
         - mongodb-org
       state: latest
     tags: mongodb
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Obtain latest Omada SDN Controller package URL
     shell: >
@@ -55,24 +67,20 @@
       warn: false
     register: omada_pkg_url
     tags: omadac
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Download latest Omada SDN Controller
     get_url:
       url: "{{ omada_pkg_url.stdout }}"
       dest: "/tmp/{{ omada_pkg_url.stdout | basename }}"
     tags: omadac
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Install Omada SDN Controller
     apt:
       deb: "/tmp/{{ omada_pkg_url.stdout | basename }}"
     tags: omadac
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]
 
   - name: Result
     debug:
       msg: >-
         Omada Software Controller has been successfully installed! :)
         Please visit https://{{ ansible_default_ipv4['address'] }}:8043 to complete the inital setup wizard.
-    when: ansible_distribution == "Ubuntu" and ansible_distribution_major_version in ["20", "22", "24", "26"]

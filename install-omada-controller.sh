@@ -1,10 +1,10 @@
 #!/bin/bash
 #title           :install-omada-controller.sh
 #description     :Installer for TP-Link Omada Software Controller
-#supported       :Ubuntu 20.04, Ubuntu 22.04, Ubuntu 24.04, Ubuntu 26.04
+#supported       :Ubuntu LTS 20.04, 22.04, 24.04, 26.04
 #author          :monsn0
 #date            :2021-07-29
-#updated         :2025-03-31
+#updated         :2026-12-17
 
 echo -e "\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 echo "TP-Link Omada Software Controller - Installer"
@@ -29,20 +29,24 @@ if ! lscpu | grep -iq avx; then
 fi
 
 echo "[+] Verifying supported OS"
-OS=$(hostnamectl status | grep "Operating System" | sed 's/^[ \t]*//')
-echo "[~] $OS"
+# Supported Ubuntu releases. To add a new LTS, add one line to this map.
+# Ubuntu version => MongoDB apt repo codename. MongoDB 8.0 has no "resolute"
+# (26.04) repo, so 26.04 uses the noble (24.04) one.
+declare -A MONGODB_REPO=(
+    ["20.04"]=focal
+    ["22.04"]=jammy
+    ["24.04"]=noble
+    ["26.04"]=noble
+)
 
-if [[ $OS = *"Ubuntu 20.04"* ]]; then
-    OsVer=focal
-elif [[ $OS = *"Ubuntu 22.04"* ]]; then
-    OsVer=jammy
-elif [[ $OS = *"Ubuntu 24.04"* ]]; then
-    OsVer=noble
-elif [[ $OS = *"Ubuntu 26.04"* ]]; then
-    # MongoDB 8.0 has no "resolute" apt repo yet; use the noble (24.04) repo.
-    OsVer=noble
-else
-    echo -e "\e[1;31m[!] Script currently only supports Ubuntu 20.04, 22.04, 24.04 or 26.04! \e[0m"
+OS_ID=$(. /etc/os-release && echo "$ID")
+OS_VERSION=$(. /etc/os-release && echo "$VERSION_ID")
+echo "[~] Operating System: $(. /etc/os-release && echo "$PRETTY_NAME")"
+
+OsVer=${MONGODB_REPO[$OS_VERSION]}
+if [ "$OS_ID" != "ubuntu" ] || [ -z "$OsVer" ]; then
+    SUPPORTED=$(printf '%s\n' "${!MONGODB_REPO[@]}" | sort | paste -sd, - | sed 's/,/, /g')
+    echo -e "\e[1;31m[!] Script currently only supports Ubuntu LTS releases: $SUPPORTED! \e[0m"
     exit
 fi
 
