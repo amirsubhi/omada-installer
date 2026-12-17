@@ -6,6 +6,10 @@
   hosts: all
   become: true
   vars:
+    # MongoDB series to install. 8.0 is the newest TP-Link lists as supported
+    # (Omada v5.15.20+ supports MongoDB 4.4 - 8.x). Override at your own risk:
+    #   ansible-playbook -e mongodb_version=9.0 omada-installer-playbook.yaml
+    mongodb_version: "8.0"
     # Supported Ubuntu releases. To add a new LTS, add one line to this map.
     # Ubuntu version => MongoDB apt repo codename. MongoDB 8.0 has no "resolute"
     # (26.04) repo, so 26.04 uses the noble (24.04) one.
@@ -24,6 +28,12 @@
       fail_msg: "Unsupported OS. Supported Ubuntu releases: {{ mongodb_repo.keys() | sort | join(', ') }}"
     tags: always
 
+  - name: Warn about unsupported MongoDB version
+    debug:
+      msg: "MongoDB {{ mongodb_version }} is not a TP-Link supported version (supported: 4.4 - 8.x). Use on a test system only!"
+    when: mongodb_version != "8.0"
+    tags: always
+
   - name: Install and update dependencies
     apt:
       name:
@@ -37,21 +47,21 @@
       update_cache: true
     tags: always
 
-  - name: Add MongoDB 8.0 APT key
+  - name: Add MongoDB {{ mongodb_version }} APT key
     apt_key:
-      url: https://www.mongodb.org/static/pgp/server-8.0.asc
-      keyring: /usr/share/keyrings/mongodb-server-8.0.gpg
+      url: https://www.mongodb.org/static/pgp/server-{{ mongodb_version }}.asc
+      keyring: /usr/share/keyrings/mongodb-server-{{ mongodb_version }}.gpg
     tags: mongodb
 
-  - name: Add MongoDB 8.0 APT repository
+  - name: Add MongoDB {{ mongodb_version }} APT repository
     apt_repository:
-      repo: "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu {{ mongodb_repo[ansible_distribution_version] }}/mongodb-org/8.0 multiverse"
-      filename: mongodb-org-8.0
+      repo: "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-{{ mongodb_version }}.gpg ] https://repo.mongodb.org/apt/ubuntu {{ mongodb_repo[ansible_distribution_version] if mongodb_version == '8.0' else ansible_distribution_release }}/mongodb-org/{{ mongodb_version }} multiverse"
+      filename: mongodb-org-{{ mongodb_version }}
       state: present
       update_cache: true
     tags: mongodb
 
-  - name: Install MongoDB 8.0
+  - name: Install MongoDB {{ mongodb_version }}
     apt:
       name:
         - mongodb-org

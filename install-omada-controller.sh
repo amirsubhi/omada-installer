@@ -50,14 +50,32 @@ if [ "$OS_ID" != "ubuntu" ] || [ -z "$OsVer" ]; then
     exit
 fi
 
+# MongoDB series to install. Defaults to 8.0, the newest series TP-Link lists as
+# supported (Omada v5.15.20+ supports MongoDB 4.4 - 8.x). Override at your own
+# risk, e.g.: sudo MONGODB_VERSION=9.0 bash install-omada-controller.sh
+MongoVer=${MONGODB_VERSION:-8.0}
+if ! [[ $MongoVer =~ ^[0-9]+\.[0-9]+$ ]]; then
+    echo -e "\e[1;31m[!] Invalid MONGODB_VERSION '$MongoVer' (expected e.g. 8.0). \e[0m"
+    exit
+fi
+if [ "$MongoVer" != "8.0" ]; then
+    echo -e "\e[1;33m[!] MongoDB $MongoVer is not a TP-Link supported version (supported: 4.4 - 8.x). Use on a test system only! \e[0m"
+    # Only 8.0 needs the codename workaround above; other series use the native repo.
+    OsVer=$(. /etc/os-release && echo "$VERSION_CODENAME")
+fi
+
 echo "[+] Installing script prerequisites"
 apt-get -qq update
 apt-get -qq install gnupg curl &> /dev/null
 
-echo "[+] Importing the MongoDB 8.0 PGP key and creating the APT repository"
-curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | gpg -o /usr/share/keyrings/mongodb-server-8.0.gpg --dearmor
-echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu $OsVer/mongodb-org/8.0 multiverse" > /etc/apt/sources.list.d/mongodb-org-8.0.list
-apt-get -qq update
+echo "[+] Importing the MongoDB $MongoVer PGP key and creating the APT repository"
+curl -fsSL https://www.mongodb.org/static/pgp/server-$MongoVer.asc | gpg --yes -o /usr/share/keyrings/mongodb-server-$MongoVer.gpg --dearmor
+echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-$MongoVer.gpg ] https://repo.mongodb.org/apt/ubuntu $OsVer/mongodb-org/$MongoVer multiverse" > /etc/apt/sources.list.d/mongodb-org-$MongoVer.list
+if ! apt-get -qq update || ! apt-cache policy mongodb-org | grep -q "Candidate: [0-9]"; then
+    echo -e "\e[1;31m[!] MongoDB $MongoVer is not available for Ubuntu $OS_VERSION ($OsVer). \e[0m"
+    rm -f /etc/apt/sources.list.d/mongodb-org-$MongoVer.list
+    exit
+fi
 
 echo "[+] Downloading the latest Omada Software Controller package"
 OmadaPackageUrl=$(curl -fsSL https://support.omadanetworks.com/us/product/omada-software-controller/?resourceType=download | grep -oPi '<a[^>]*href="\K[^"]*linux_x64_[0-9]*\.deb[^"]*' | head -n 1)
@@ -65,7 +83,7 @@ OmadaPackageBasename=$(basename $OmadaPackageUrl)
 curl -sLo /tmp/$OmadaPackageBasename $OmadaPackageUrl
 
 # Package dependencies
-echo "[+] Installing MongoDB 8.0"
+echo "[+] Installing MongoDB $MongoVer"
 apt-get -qq install mongodb-org &> /dev/null
 echo "[+] Installing OpenJDK 21 JRE (headless)"
 apt-get -qq install openjdk-21-jre-headless &> /dev/null

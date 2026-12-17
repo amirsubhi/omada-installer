@@ -6,7 +6,7 @@ This script was created due to convoluted or outdated guides on the web for inst
 Special thanks to @willquill for his Omada Ubuntu 16.04 guide :)
 
 ### Supported releases
-- Ubuntu 26.04 LTS
+- Ubuntu 26.04 LTS (works with MongoDB 8.0 from the 24.04 repo, but is not yet on TP-Link's official supported OS list)
 - Ubuntu 24.04 LTS
 - Ubuntu 22.04 LTS
 - Ubuntu 20.04 LTS
@@ -27,6 +27,14 @@ curl -sS https://raw.githubusercontent.com/monsn0/omada-installer/main/install-o
 ```
 
 Once finished, complete the inital setup wizard in your web browser via the URL in the final output.
+
+### MongoDB version
+MongoDB 8.0 is installed by default, the newest series TP-Link lists as supported (Omada v5.15.20+ supports MongoDB 4.4 - 8.x). To try another series, e.g. for testing on a throwaway VM:
+
+```
+curl -sS https://raw.githubusercontent.com/monsn0/omada-installer/main/install-omada-controller.sh | sudo MONGODB_VERSION=9.0 bash
+```
+> Anything other than 8.0 is **not** supported by TP-Link and prints a warning. The ansible equivalent is `-e mongodb_version=9.0`.
 
 ### Ansible playbook
 As an alternative to using the script, you can run the Ansible playbook instead
